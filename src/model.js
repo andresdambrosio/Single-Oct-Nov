@@ -307,6 +307,21 @@ export function simulateTournament(players, matches, runs = 4000, rng = Math.ran
   return out;
 }
 
+// Resultado de un partido entre a y b, en sets: chance de cada marcador ('2-0', '2-1', '1-2', '0-2',
+// desde a). Promedia las fórmulas exactas sobre `runs` niveles posibles de los dos, sorteados dentro
+// de su incertidumbre (fitPosterior), igual que la simulación del torneo.
+export function matchOutcomes(players, matches, a, b, runs = 20000, rng = Math.random) {
+  const { mean, sd } = fitPosterior(players, matches);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+  const out = { '2-0': 0, '2-1': 0, '1-2': 0, '0-2': 0 };
+  for (let i = 0; i < runs; i++) {
+    const { s, t } = fastMatch(mean[a] + sd[a] * gauss() - mean[b] - sd[b] * gauss());
+    out['2-0'] += s * s; out['2-1'] += 2 * s * (1 - s) * t; out['1-2'] += 2 * s * (1 - s) * (1 - t); out['0-2'] += (1 - s) ** 2;
+  }
+  for (const k in out) out[k] /= runs;
+  return out;
+}
+
 // Favoritos al título: el de más chances y quienes estén a menos de `margin` de él. Con 20.000
 // simulaciones, una diferencia menor a 1 punto es ruido, así que se toman como empatados y se
 // ordenan por rating.

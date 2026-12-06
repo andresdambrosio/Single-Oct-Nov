@@ -209,3 +209,30 @@ button.bm-row:hover { border-color: var(--accent); }
   .hero-cta .big { width: 100%; justify-content: center; white-space: normal; text-align: center; }
   .brand h1 { font-size: 1.15rem; }
 }
+
+/* La final */
+.final-top { margin-top: 16px; }
+.eyebrow-final { margin: 0; color: var(--accent); font-weight: 700; font-size: .9rem; }
+.final-title { font-size: clamp(1.5rem, 4.5vw, 2.2rem); line-height: 1.15; margin: 4px 0 8px; max-width: 30ch; }
+.final-result { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.final-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 16px; }
+.fcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.fhead { display: flex; gap: 14px; align-items: center; }
+.fhead .avatar.big { width: 72px; height: 72px; font-size: 1.4rem; }
+.fhead h3 { margin: 0; font-size: 1.3rem; }
+.fhead p { margin: 2px 0 0; }
+.fnums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
+.fnums div { background: var(--surface-2); border-radius: 10px; padding: 10px; display: grid; }
+.fnums strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.fnums span { font-size: .8rem; color: var(--muted); }
+.fcard h4 { margin: 0 0 8px; font-size: .95rem; }
+.fcard .fixture li { grid-template-columns: 96px minmax(0, 1fr) auto; font-size: .9rem; }
+.fcard .fixture li.vs { background: var(--surface-2); }
+.big-split span { padding: 14px; font-size: 1rem; }
+.outcomes { display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.oc { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ocbar { height: 14px; background: var(--surface-2); border-radius: 7px; overflow: hidden; }
+.ocbar i { display: block; height: 100%; border-radius: 7px; }
+.ocbar i.a { background: var(--court); } .ocbar i.b { background: var(--accent); }
+.oc strong { font-variant-numeric: tabular-nums; min-width: 4.2em; text-align: right; }
+@media (max-width: 560px) { .oc { grid-template-columns: minmax(0, 1fr) auto; } .ocbar { grid-column: 1 / -1; grid-row: 2; } }

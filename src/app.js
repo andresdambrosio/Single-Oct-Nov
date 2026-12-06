@@ -1,4 +1,4 @@
-import { computeRatings, lockedSeeds, playoffMatches, matchFromGameEdge, matchMarkets, ranking, simulateTournament, standings, titleFavorites, winProb } from './model.js';
+import { computeRatings, gamesOf, lockedSeeds, matchOutcomes, playoffMatches, matchFromGameEdge, matchMarkets, ranking, simulateTournament, standings, titleFavorites, winProb } from './model.js';
 import { PLAYOFF } from './sheet.js';
 
 const $ = sel => document.querySelector(sel);
@@ -56,7 +56,7 @@ const winnerOf = m => (m.result.winner === 1 ? m.p1 : m.p2);
 const loserOf = m => (m.result.winner === 1 ? m.p2 : m.p1);
 
 // ---------- vistas ----------
-const views = { home: renderHome, table: renderTable, bracket: renderBracket, matches: renderMatches, ranking: renderRanking, players: renderPlayers, outlook: renderOutlook, simulator: renderSimulator, help: renderHelp };
+const views = { home: renderHome, final: renderFinal, table: renderTable, bracket: renderBracket, matches: renderMatches, ranking: renderRanking, players: renderPlayers, outlook: renderOutlook, simulator: renderSimulator, help: renderHelp };
 let tab = 'home';
 let selectedPlayer = null; // id del jugador abierto en la pestaña Jugadores
 
@@ -114,7 +114,7 @@ function renderKnockoutHome() {
     <p class="eyebrow">Torneo de singles · Oct-Nov 2026 · Mata-mata</p>
     <h2>${headline}</h2>
     <p class="lead">${lead}</p>
-    <div class="hero-cta"><a class="light big" href="#" data-goto="bracket">Ver el cuadro</a><a class="ghost big" href="#" data-goto="simulator">Probar el simulador</a></div>
+    <div class="hero-cta">${finalMatch.players.every(Boolean) ? '<a class="light big" href="#" data-goto="final">🏆 Ver la final</a>' : ''}<a class="${finalMatch.players.every(Boolean) ? 'ghost' : 'light'} big" href="#" data-goto="bracket">Ver el cuadro</a><a class="ghost big" href="#" data-goto="simulator">Probar el simulador</a></div>
   </section>
 
   <section class="stats">
@@ -433,6 +433,77 @@ function renderPlayer(p) {
     <section><h2>Partidos</h2><ul class="fixture">${ms.map(line).join('')}</ul></section>`;
 }
 
+// ---------- la final ----------
+// Los dos finalistas cara a cara: sus números en el torneo, el camino a la final, si ya se cruzaron
+// y la chance de cada resultado posible en sets.
+const finalists = () => resolveBracket(currentSeeds()).F;
+let finalOdds = null; // se calcula una vez (20.000 niveles posibles), con semilla fija
+function oddsFor(a, b) {
+  if (finalOdds?.key !== a + '|' + b) {
+    let s = 20261206;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    finalOdds = { key: a + '|' + b, ...matchOutcomes(data.players, ratedMatches, a, b, SIM_RUNS, r) };
+  }
+  return finalOdds;
+}
+const lastName = n => n.split(' ').at(-1);
+const roundLabel = m => (m.round ? KO_ROUND_SHORT[m.round[0]] : `Zona, sem. ${m.week}`);
+function playerSummary(name) {
+  const ms = [...[...data.matches].sort((a, b) => a.week - b.week), ...knockoutMatches].filter(m => m.result && (m.p1 === name || m.p2 === name));
+  let won = 0, sw = 0, sl = 0, gw = 0, gl = 0;
+  for (const m of ms) {
+    const mine = m.p1 === name, res = m.result;
+    if ((res.winner === 1) === mine) won++;
+    sw += mine ? res.setsP1 : res.setsP2; sl += mine ? res.setsP2 : res.setsP1;
+    const [a, b] = gamesOf(m); gw += mine ? a : b; gl += mine ? b : a;
+  }
+  return { ms, won, lost: ms.length - won, sw, sl, gw, gl };
+}
+function finalCard(name, rival) {
+  const p = byName[name], s = playerSummary(name);
+  const line = m => {
+    const mine = m.p1 === name, won = (m.result.winner === 1) === mine;
+    const sets = m.sets.map(([a, b]) => (mine ? `${a}-${b}` : `${b}-${a}`)).join(' ');
+    return `<li class="${won ? 'w' : 'l'}${(m.p1 === rival || m.p2 === rival) ? ' vs' : ''}"><span>${roundLabel(m)}</span><span>vs ${playerLink(mine ? m.p2 : m.p1)}</span><span>${won ? 'G' : 'P'} ${sets}${retTag(m)}</span></li>`;
+  };
+  return `<article class="fcard">
+    <div class="fhead">${avatar(p, 'big')}<div><h3>${playerLink(name)}</h3><p class="muted">Zona ${p.zone} · #${p.position} del ranking</p></div></div>
+    <div class="fnums">
+      <div><strong>${fmt(p.rating)}</strong><span>rating</span></div>
+      <div><strong>${s.won}-${s.lost}</strong><span>partidos ganados y perdidos</span></div>
+      <div><strong>${s.sw}-${s.sl}</strong><span>sets</span></div>
+      <div><strong>${pct(s.gw / (s.gw + s.gl))}</strong><span>de los games (${s.gw} de ${s.gw + s.gl})</span></div>
+    </div>
+    <h4>Camino a la final</h4>
+    <ul class="fixture">${s.ms.map(line).join('')}</ul></article>`;
+}
+function renderFinal() {
+  const F = finalists();
+  if (!F.players.every(Boolean)) return `<section><h2>La final</h2><p class="muted">Todavía no están los dos finalistas. Mirá el <a href="#cuadro">cuadro</a>.</p></section>`;
+  // El favorito va primero (a la izquierda).
+  let [a, b] = F.players, o = oddsFor(a, b);
+  if (o['2-0'] + o['2-1'] < 0.5) { [a, b] = [b, a]; o = oddsFor(a, b); }
+  const pa = o['2-0'] + o['2-1'], fav = a, pf = pa;
+  const h2h = ratedMatches.filter(m => m.result && [m.p1, m.p2].includes(a) && [m.p1, m.p2].includes(b));
+  // Si alguien abandonó se cuenta desde el que abandonó ("abandonó cuando iba 7-5 1-2"), así se entiende el marcador.
+  const setsFrom = (m, name) => m.sets.map(([x, y]) => (m.p1 === name ? `${x}-${y}` : `${y}-${x}`)).join(' ');
+  const h2hText = h2h.map(m => (m.result.retired && m.sets.length
+    ? `${esc(lastName(loserOf(m)))} abandonó cuando iba ${setsFrom(m, loserOf(m))} y el partido fue para ${esc(lastName(winnerOf(m)))}`
+    : `${esc(lastName(winnerOf(m)))} le ganó ${winnerSets(m)}`) + ` (${roundLabel(m).toLowerCase()})`).join('; ');
+  const rows = [[`${lastName(a)} en 2 sets`, o['2-0'], 'a'], [`${lastName(a)} en 3 sets, con super tie-break`, o['2-1'], 'a'], [`${lastName(b)} en 3 sets, con super tie-break`, o['1-2'], 'b'], [`${lastName(b)} en 2 sets`, o['0-2'], 'b']];
+  const top = Math.max(...rows.map(r => r[1]));
+  const champ = F.result ? `<p class="final-result">🏆 <strong>${esc(F.winner)}</strong> salió campeón${F.result.score ? ` ${esc(F.result.score)}` : ''}. Las chances de abajo son las que daba el modelo antes de jugarse.</p>` : '';
+  return `<section class="final-top"><p class="eyebrow-final">La final</p>
+    <h2 class="final-title">${esc(lastName(fav))} llega como favorito a la final: ${pct(pf)} contra ${pct(1 - pf)}</h2>
+    <p class="muted">${esc(a)} vs ${esc(b)}.${h2h.length ? ` Ya se cruzaron en el torneo: ${h2hText}.` : ' No se cruzaron en el torneo.'}</p>${champ}</section>
+  <section class="final-grid">${finalCard(a, b)}${finalCard(b, a)}</section>
+  <section><h2>Quién sale campeón</h2>
+    <div class="split big-split"><span style="flex:${pa}">${esc(lastName(a))} ${pct(pa)}</span><span style="flex:${1 - pa}">${pct(1 - pa)} ${esc(lastName(b))}</span></div>
+    <h2>Cómo puede terminar</h2>
+    <div class="outcomes">${rows.map(([k, v, side]) => `<div class="oc"><span>${esc(k)}</span><span class="ocbar"><i class="${side}" style="width:${(v / top) * 100}%"></i></span><strong>${(v * 100).toFixed(1).replace('.', ',')}%</strong></div>`).join('')}</div>
+    <p class="muted note">Sale del mismo ranking del sitio, con todos los partidos de zona y del playoff. Se calcula para ${fmt(SIM_RUNS)} niveles posibles de los dos, porque con 7 u 8 partidos el ranking de cada uno tiene margen de error, y se promedian. Con el formato del torneo: dos sets con tie-break y, si quedan 1 a 1, super tie-break a 10. <a href="#h-prob">Cómo se calcula</a></p></section>`;
+}
+
 // Ejemplos de la ayuda: rating de alguien después de un único partido contra un rival sin otros partidos.
 const EXAMPLES = [['6-0 6-0', [[6, 0], [6, 0]]], ['6-2 6-3', [[6, 2], [6, 3]]], ['7-6 6-4', [[7, 6], [6, 4]]], ['6-4 4-6 10-8', [[6, 4], [4, 6], [10, 8]]]];
 function exampleRating(sets) {
@@ -495,7 +566,7 @@ function renderHelp() {
 }
 
 // Navegación por hash para poder compartir links.
-const HASH_TABS = { inicio: 'home', tabla: 'table', cuadro: 'bracket', partidos: 'matches', ranking: 'ranking', jugadores: 'players', pronostico: 'outlook', simulador: 'simulator', 'como-funciona': 'help' };
+const HASH_TABS = { inicio: 'home', 'la-final': 'final', final: 'final', tabla: 'table', cuadro: 'bracket', partidos: 'matches', ranking: 'ranking', jugadores: 'players', pronostico: 'outlook', simulador: 'simulator', 'como-funciona': 'help' };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('h-')) { // ancla dentro de "Cómo funciona"
@@ -541,4 +612,6 @@ document.addEventListener('click', e => {
 
 $('#source').href = data.source;
 $('#updated').textContent = `Actualizado ${new Date(data.updatedAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}`;
+// La pestaña de la final aparece cuando ya están los dos finalistas.
+$('#tab-final').hidden = !finalists().players.every(Boolean);
 route();
