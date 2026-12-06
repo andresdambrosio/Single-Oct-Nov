@@ -576,6 +576,7 @@ function route() {
   }
   if (h.startsWith('jugador/')) { tab = 'players'; selectedPlayer = h.slice(8); }
   else if (HASH_TABS[h]) { tab = HASH_TABS[h]; selectedPlayer = null; }
+  else if (!h) { tab = mainTab; selectedPlayer = null; }
   render();
   window.scrollTo(0, 0);
 }
@@ -612,6 +613,11 @@ document.addEventListener('click', e => {
 
 $('#source').href = data.source;
 $('#updated').textContent = `Actualizado ${new Date(data.updatedAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}`;
-// La pestaña de la final aparece cuando ya están los dos finalistas.
-$('#tab-final').hidden = !finalists().players.every(Boolean);
+// Cuando ya están los dos finalistas, aparece la pestaña de la final y pasa a ser la página principal
+// (la que abre el sitio sin #, y adonde lleva el logo).
+const finalReady = finalists().players.every(Boolean);
+$('#tab-final').hidden = !finalReady;
+const mainTab = finalReady ? 'final' : 'home';
+$('.brand').dataset.goto = mainTab;
+tab = mainTab;
 route();
